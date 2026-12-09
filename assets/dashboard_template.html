@@ -407,7 +407,7 @@
     function loadInitialPlan() {
       const el = document.getElementById("initial-plan-data");
       const raw = (el ? el.textContent : "").trim();
-      if (!raw || raw === "__INITIAL_PLAN_JSON__") {
+      if (!raw || raw[0] !== "{") {
         return { targets: [], items: [], duplicateSets: [], timestamp: "" };
       }
       try { return JSON.parse(raw); } catch (e) { return { targets: [], items: [], duplicateSets: [], timestamp: "" }; }
@@ -1116,7 +1116,13 @@
     }
 
     document.getElementById("syncNowBtn").addEventListener("click", () => pollLiveState(true));
+    const urlParams = new URLSearchParams(window.location.search);
+    const initMode = urlParams.get("mode");
+    const initTab = urlParams.get("tab");
+    if (initMode === "sankey" || initMode === "waterfall") state.chartMode = initMode;
     refreshAll(null);
+    if (initMode === "sankey" || initMode === "waterfall") setChartMode(initMode);
+    if (["overview", "trees", "explorer", "decisions"].includes(initTab)) switchTab(initTab);
     pollLiveState(true);
     setInterval(() => pollLiveState(false), 3000);
     window.addEventListener("themechange", renderOverviewChart);

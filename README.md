@@ -15,6 +15,20 @@ A cross-platform, open-source AI agent skill and Python CLI that scans messy dir
   - Never overwrites collisions (automatically suffixes `_1`, `_2`).
   - Preserves file modification timestamps and logs every move to CSV for one-command `undo`.
 
+## Visual Dashboard Preview
+
+### Waterfall Breakdown & Live KPIs
+![Overview Waterfall Dashboard](assets/screenshots/overview-waterfall.png)
+
+### Interactive Sankey Flow Map
+![Sankey Flow Map](assets/screenshots/sankey-flow-map.png)
+
+### Searchable File Migration Explorer
+![File Migration Explorer](assets/screenshots/migration-explorer.png)
+
+### SHA-256 Duplicates & Decision Queue
+![Duplicates and Decisions](assets/screenshots/duplicates-decisions.png)
+
 ## Installation
 
 Install directly into Antigravity, Claude Code, Codex, Cursor, or OpenCode using `npx skills`:

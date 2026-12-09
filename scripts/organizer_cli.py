@@ -769,7 +769,7 @@ def cmd_serve(args: argparse.Namespace) -> int:
             req = self.path.split("?")[0]
             if req in ("/", "/index.html"):
                 payload_json = safe_json_for_html(initial_plan)
-                rendered = template_html.replace("__INITIAL_PLAN_JSON__", payload_json)
+                rendered = template_html.replace("__INITIAL_PLAN_JSON__", payload_json, 1)
                 body = rendered.encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -782,6 +782,19 @@ def cmd_serve(args: argparse.Namespace) -> int:
 
             if req == "/api/live-state":
                 live_data = scan_paths(targets, limit=5000, excludes=DEFAULT_EXCLUDES, detect_duplicates=False)
+                dup_lookup = {
+                    it["sourcePath"]: it
+                    for it in initial_plan.get("items", [])
+                    if it.get("action") == "Duplicate"
+                }
+                for it in live_data["items"]:
+                    if it["sourcePath"] in dup_lookup and it.get("action") == "Move":
+                        prev = dup_lookup[it["sourcePath"]]
+                        it["destCat"] = prev["destCat"]
+                        it["destDir"] = prev["destDir"]
+                        it["destPath"] = prev["destPath"]
+                        it["action"] = "Duplicate"
+                        it["note"] = prev.get("note", it.get("note", ""))
                 live_data["duplicateSets"] = initial_plan.get("duplicateSets", [])
                 if log_path and os.path.exists(log_path):
                     try:
