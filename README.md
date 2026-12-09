@@ -17,6 +17,12 @@ A cross-platform, open-source AI agent skill and Python CLI that scans messy dir
 
 ## Visual Dashboard Preview
 
+### Launch Video Demo (58s · 1080p 60fps)
+
+[![FileOrg Launch Video Preview](assets/fileorg-demo-preview.gif)](https://github.com/averma2988225-droid/smart-file-manager/blob/main/assets/fileorg-launch-58s-60fps.mp4)
+
+> **[Watch Full 1080p 60fps Video with Audio](https://github.com/averma2988225-droid/smart-file-manager/blob/main/assets/fileorg-launch-58s-60fps.mp4)**
+
 ### Waterfall Breakdown & Live KPIs
 ![Overview Waterfall Dashboard](assets/screenshots/overview-waterfall.png)
 
