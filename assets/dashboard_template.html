@@ -1,0 +1,1125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart File Organizer — Live Analytics Console</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Fira+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --background: #ffffff;
+      --content: #ffffff;
+      --card: #ffffff;
+      --sidebar: #f9fafb;
+      --border: #e5e7eb;
+      --card-border: #f1f5f9;
+      --foreground: #18181b;
+      --muted-foreground: #6b7280;
+      --placeholder: #9ca3af;
+      --code-foreground: #374151;
+      --primary: #18181b;
+      --primary-foreground: #ffffff;
+      --secondary: #f3f4f6;
+      --secondary-foreground: #18181b;
+      --accent: #3b82f6;
+      --link: #2563eb;
+      --success: #16a34a;
+      --warning: #d97706;
+      --error: #dc2626;
+      --chart-1: #60a5fa;
+      --chart-2: #e879f9;
+      --chart-3: #34d399;
+      --chart-4: #fbbf24;
+      --chart-5: #f87171;
+      --chart-6: #818cf8;
+    }
+    body { font-family: 'Fira Sans', system-ui, -apple-system, sans-serif; font-size: 14px; }
+    code, .font-mono { font-family: 'Fira Code', ui-monospace, monospace; }
+    .flow-link, .flow-node, .wf-bar { transition: opacity 180ms ease; cursor: pointer; }
+    .nav-link[aria-current="page"] { color: var(--foreground); font-weight: 600; border-bottom: 2px solid var(--foreground); }
+    .side-item[aria-selected="true"] { background-color: var(--secondary); color: var(--foreground); font-weight: 600; }
+    .seg-active { background-color: var(--foreground); color: var(--background); }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="min-h-screen flex flex-col min-w-0">
+
+    <!-- Top SaaS Navigation Bar -->
+    <header class="border-b border-[var(--border)] bg-[var(--card)] px-4 sm:px-6">
+      <div class="max-w-[1440px] mx-auto h-14 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3 shrink-0">
+          <button id="mobileMenuBtn" aria-label="Toggle sidebar" class="lg:hidden p-1.5 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+              <path stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16"/>
+            </svg>
+          </button>
+          <div class="flex items-center gap-2">
+            <svg class="w-5 h-5 text-[var(--foreground)]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <rect x="3" y="10" width="4" height="11" rx="1"/>
+              <rect x="10" y="5" width="4" height="16" rx="1"/>
+              <rect x="17" y="13" width="4" height="8" rx="1"/>
+            </svg>
+            <span class="font-bold tracking-wider text-sm uppercase">FileOrg</span>
+          </div>
+        </div>
+
+        <nav class="hidden md:flex items-center gap-6 h-full overflow-x-auto whitespace-nowrap text-xs" role="tablist">
+          <button class="nav-link h-full flex items-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer border-b-2 border-transparent" data-tab="overview" aria-current="page">Overview</button>
+          <button class="nav-link h-full flex items-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer border-b-2 border-transparent" data-tab="trees">Before / After</button>
+          <button class="nav-link h-full flex items-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer border-b-2 border-transparent" data-tab="explorer">Migration Map</button>
+          <button class="nav-link h-full flex items-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer border-b-2 border-transparent" data-tab="decisions">Duplicates &amp; Decisions</button>
+        </nav>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="syncNowBtn" title="Sync filesystem now" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--secondary)] text-xs font-medium cursor-pointer hover:opacity-85 transition">
+            <span id="liveDot" class="w-2 h-2 rounded-full bg-[var(--muted-foreground)]"></span>
+            <span id="liveStatusText">Snapshot</span>
+          </button>
+          <button id="quickSearchBtn" title="Search all files" aria-label="Search all files" class="p-2 rounded-md text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] cursor-pointer">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-3.5-3.5"/>
+            </svg>
+          </button>
+          <button id="pendingDotBtn" title="Duplicate &amp; Decision Queue" aria-label="View duplicates and decisions" class="relative p-2 rounded-md text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] cursor-pointer">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0 1 18 14.2V11a6 6 0 1 0-12 0v3.2c0 .5-.2 1-.6 1.4L4 17h5m6 0a3 3 0 1 1-6 0h6Z"/>
+            </svg>
+            <span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[var(--warning)]"></span>
+          </button>
+          <button id="copyPlanBtn" class="px-3 py-1.5 rounded-md text-xs font-semibold bg-[var(--foreground)] text-[var(--background)] hover:opacity-90 transition cursor-pointer">
+            Copy Approval
+          </button>
+        </div>
+      </div>
+
+      <div class="md:hidden flex items-center gap-4 overflow-x-auto whitespace-nowrap border-t border-[var(--card-border)] text-xs h-10">
+        <button class="nav-link h-full flex items-center text-[var(--muted-foreground)] cursor-pointer border-b-2 border-transparent" data-tab="overview" aria-current="page">Overview</button>
+        <button class="nav-link h-full flex items-center text-[var(--muted-foreground)] cursor-pointer border-b-2 border-transparent" data-tab="trees">Before / After</button>
+        <button class="nav-link h-full flex items-center text-[var(--muted-foreground)] cursor-pointer border-b-2 border-transparent" data-tab="explorer">Migration Map</button>
+        <button class="nav-link h-full flex items-center text-[var(--muted-foreground)] cursor-pointer border-b-2 border-transparent" data-tab="decisions">Duplicates</button>
+      </div>
+    </header>
+
+    <!-- Main 3-Column Analytics Workspace -->
+    <div class="max-w-[1440px] w-full mx-auto flex-1 flex relative min-w-0">
+
+      <!-- Left Sidebar -->
+      <aside id="leftSidebar" class="hidden lg:flex flex-col w-60 shrink-0 border-r border-[var(--border)] bg-[var(--card)] p-4 space-y-5 z-20">
+        <div class="grid grid-cols-2 p-0.5 rounded-lg bg-[var(--secondary)] border border-[var(--border)] text-xs">
+          <button id="modeChartsBtn" class="py-1.5 rounded-md font-medium seg-active cursor-pointer transition">Charts</button>
+          <button id="modeMapsBtn" class="py-1.5 rounded-md font-medium text-[var(--muted-foreground)] cursor-pointer transition">Maps</button>
+        </div>
+
+        <div class="grid grid-cols-2 border-b border-[var(--border)] text-xs">
+          <button id="subAllBtn" class="pb-2 font-semibold border-b-2 border-[var(--foreground)] text-[var(--foreground)] cursor-pointer">Default</button>
+          <button id="subActionBtn" class="pb-2 font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">Actionable</button>
+        </div>
+
+        <div class="space-y-1 text-xs" id="sidebarMenu"></div>
+      </aside>
+
+      <!-- Center Content -->
+      <div class="flex-1 min-w-0 flex flex-col">
+
+        <!-- TAB 1: OVERVIEW -->
+        <main id="tab-overview" class="flex-1 flex flex-col lg:flex-row min-w-0">
+          <div class="flex-1 min-w-0 p-4 sm:p-6 space-y-5">
+
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-[var(--border)]">
+              <div class="min-w-0">
+                <h1 id="reportTitle" class="text-xl sm:text-2xl font-semibold tracking-tight">File Organization Overview</h1>
+                <p id="reportSubtitle" class="text-xs text-[var(--muted-foreground)] mt-0.5">
+                  Loaded dynamically from your local directory scan
+                </p>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button id="openExplorerBtn" title="Filter items" class="p-2 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] cursor-pointer" aria-label="Filter items">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                    <path stroke-linecap="round" d="M4 6h16M7 12h10M10 18h4"/>
+                  </svg>
+                </button>
+                <button id="copyPlanBtn2" title="Copy summary" class="p-2 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] cursor-pointer" aria-label="Copy summary">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 4h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/>
+                    <path stroke-linecap="round" d="M6 8H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-1"/>
+                  </svg>
+                </button>
+                <div class="px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] text-xs font-medium flex items-center gap-2">
+                  <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                    <rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>
+                  </svg>
+                  <span id="planModeLabel">Conservative</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-2">
+                <div class="inline-flex rounded-md border border-[var(--border)] p-0.5 bg-[var(--card)]">
+                  <button id="btnWaterfall" class="px-2 py-1 rounded seg-active cursor-pointer" title="Waterfall breakdown" aria-label="Waterfall breakdown">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                      <path stroke-linecap="round" d="M4 17l5-5 4 3 7-8"/>
+                    </svg>
+                  </button>
+                  <button id="btnSankey" class="px-2 py-1 rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer" title="Flow map" aria-label="Flow map">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                      <path stroke-linecap="round" d="M5 19V9M10 19V5M15 19v-7M20 19v-9"/>
+                    </svg>
+                  </button>
+                </div>
+
+                <div class="inline-flex items-center gap-1 text-xs border border-[var(--border)] rounded-md px-2 py-1 bg-[var(--card)]">
+                  <button id="metricCountBtn" class="px-1.5 py-0.5 rounded font-semibold bg-[var(--secondary)] cursor-pointer"># Count</button>
+                  <button id="metricSizeBtn" class="px-1.5 py-0.5 rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">MB Size</button>
+                </div>
+              </div>
+
+              <div class="inline-flex items-center gap-1 text-xs" id="actionScopePills">
+                <button class="scope-pill px-2.5 py-1 rounded font-semibold bg-[var(--secondary)] border border-[var(--border)] cursor-pointer" data-act="ALL">All</button>
+                <button class="scope-pill px-2.5 py-1 rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer" data-act="Move">Moves</button>
+                <button class="scope-pill px-2.5 py-1 rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer" data-act="Duplicate">Dups</button>
+                <button class="scope-pill px-2.5 py-1 rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer" data-act="Empty">Empty</button>
+                <button class="scope-pill px-2.5 py-1 rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer" data-act="Keep">Kept</button>
+              </div>
+            </div>
+
+            <div class="space-y-3">
+              <div id="chartStatusLine" class="text-xs text-[var(--muted-foreground)]">
+                Hover or click any bar or flow ribbon to inspect the exact files going into that bucket.
+              </div>
+              <div class="w-full overflow-x-auto">
+                <svg id="mainChartSvg" viewBox="0 0 880 340" class="w-full min-w-[620px] h-auto select-none"></svg>
+              </div>
+              <div id="chartLegend" class="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 pt-2 text-xs text-[var(--muted-foreground)]"></div>
+            </div>
+
+            <section class="pt-4 border-t border-[var(--border)] space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="text-lg font-semibold">Chart data</h2>
+                <div class="flex items-center gap-2">
+                  <button id="exportMatrixBtn" title="View all file movements" class="p-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] cursor-pointer" aria-label="View all file movements">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0-4 4m4-4 4 4M4 20h16"/>
+                    </svg>
+                  </button>
+                  <button id="allMovementsBtn" class="px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-xs font-medium cursor-pointer">
+                    All File Movements
+                  </button>
+                </div>
+              </div>
+
+              <div class="overflow-x-auto border border-[var(--border)] rounded-lg bg-[var(--card)]">
+                <table class="w-full text-left border-collapse text-xs">
+                  <thead id="matrixThead"></thead>
+                  <tbody id="matrixTbody" class="divide-y divide-[var(--card-border)]"></tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+
+          <!-- Right KPI Metrics Rail -->
+          <aside class="lg:w-52 shrink-0 border-t lg:border-t-0 lg:border-l border-[var(--border)] bg-[var(--card)] p-4 sm:p-5">
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 gap-4">
+              <div class="pb-3 border-b border-[var(--foreground)]">
+                <div class="text-xs text-[var(--muted-foreground)]">Scanned Items</div>
+                <div id="kpiTotalItems" class="text-xl font-bold mt-1 tabular-nums">0</div>
+                <div id="kpiTotalSub" class="text-xs text-[var(--muted-foreground)] mt-0.5">0 files · 0 dirs</div>
+              </div>
+              <div class="pb-3 border-b border-[var(--foreground)]">
+                <div class="text-xs text-[var(--muted-foreground)]">Actionable Moves</div>
+                <div class="flex items-baseline gap-1.5 mt-1">
+                  <span id="kpiMoves" class="text-xl font-bold tabular-nums">0</span>
+                  <span id="kpiMovePct" class="text-xs font-medium text-[var(--success)] tabular-nums">0%</span>
+                </div>
+                <div class="text-xs text-[var(--muted-foreground)] mt-0.5">Moves + staged</div>
+              </div>
+              <div class="pb-3 border-b border-[var(--foreground)]">
+                <div class="text-xs text-[var(--muted-foreground)]">Exact Duplicates</div>
+                <div class="flex items-baseline gap-1.5 mt-1">
+                  <span id="kpiDupCount" class="text-xl font-bold tabular-nums">0</span>
+                  <span id="kpiDupSize" class="text-xs font-medium text-[var(--warning)] tabular-nums">0 B</span>
+                </div>
+                <div id="kpiDupSub" class="text-xs text-[var(--muted-foreground)] mt-0.5">0 duplicate sets</div>
+              </div>
+              <div class="pb-3 border-b border-[var(--foreground)]">
+                <div class="text-xs text-[var(--muted-foreground)]">Empty / Review</div>
+                <div class="flex items-baseline gap-1.5 mt-1">
+                  <span id="kpiRevCount" class="text-xl font-bold tabular-nums">0</span>
+                  <span id="kpiRevSize" class="text-xs font-medium text-[var(--muted-foreground)] tabular-nums">0 B</span>
+                </div>
+                <div id="kpiRevSub" class="text-xs text-[var(--muted-foreground)] mt-0.5">0 empty + 0 review</div>
+              </div>
+              <div class="pb-3 border-b border-[var(--border)]">
+                <div class="text-xs text-[var(--muted-foreground)]">Log Progress</div>
+                <div class="flex items-baseline gap-1.5 mt-1">
+                  <span id="kpiLogMoved" class="text-xl font-bold tabular-nums">0</span>
+                  <span class="text-xs font-medium text-[var(--success)]">Logged</span>
+                </div>
+                <div class="text-xs text-[var(--muted-foreground)] mt-0.5">Reversible CSV rows</div>
+              </div>
+            </div>
+          </aside>
+        </main>
+
+        <!-- TAB 2: BEFORE / AFTER TREES -->
+        <main id="tab-trees" class="hidden p-4 sm:p-6 space-y-5">
+          <div class="pb-3 border-b border-[var(--border)]">
+            <h1 class="text-xl sm:text-2xl font-semibold tracking-tight">Before &amp; After Folder Trees</h1>
+            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">Generated dynamically from your scanned directories.</p>
+          </div>
+          <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 space-y-3">
+              <div class="flex items-center justify-between border-b border-[var(--card-border)] pb-2.5">
+                <h2 class="text-sm font-semibold">Current Root Breakdown</h2>
+                <span class="text-xs px-2 py-0.5 rounded bg-[var(--secondary)] text-[var(--muted-foreground)]">Scanned</span>
+              </div>
+              <div id="beforeTree" class="space-y-2 text-xs"></div>
+            </div>
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 space-y-3">
+              <div class="flex items-center justify-between border-b border-[var(--card-border)] pb-2.5">
+                <h2 class="text-sm font-semibold">Target Bucket Layout</h2>
+                <span class="text-xs px-2 py-0.5 rounded bg-[var(--foreground)] text-[var(--background)] font-medium">Organized</span>
+              </div>
+              <div id="afterTree" class="space-y-2 text-xs"></div>
+            </div>
+          </section>
+        </main>
+
+        <!-- TAB 3: MIGRATION EXPLORER -->
+        <main id="tab-explorer" class="hidden p-4 sm:p-6 space-y-4">
+          <div class="pb-3 border-b border-[var(--border)]">
+            <h1 class="text-xl sm:text-2xl font-semibold tracking-tight">File Migration Explorer</h1>
+            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">Search and filter every scanned file and folder.</p>
+          </div>
+          <section class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3.5 space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              <input id="searchInput" type="text" placeholder="Search filename or destination..."
+                class="w-full px-3 py-2 rounded-md text-xs bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:border-[var(--foreground)]" />
+              <select id="sourceFilter" class="w-full px-3 py-2 rounded-md text-xs bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]">
+                <option value="ALL">All Sources</option>
+              </select>
+              <select id="categoryFilter" class="w-full px-3 py-2 rounded-md text-xs bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]">
+                <option value="ALL">All Destination Buckets</option>
+              </select>
+              <select id="statusFilter" class="w-full px-3 py-2 rounded-md text-xs bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]">
+                <option value="ALL">All Actions</option>
+                <option value="Move">Move</option>
+                <option value="Keep">Keep in Place</option>
+                <option value="Duplicate">Duplicate (To-Review)</option>
+                <option value="Empty">Empty Folder (To-Review)</option>
+                <option value="Review">Review / Unsorted</option>
+              </select>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+              <span id="explorerCount">Showing 0 items</span>
+              <button id="clearFiltersBtn" class="text-[var(--link)] hover:underline cursor-pointer">Clear all filters</button>
+            </div>
+          </section>
+
+          <section class="bg-[var(--card)] border border-[var(--border)] rounded-lg overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="border-b border-[var(--border)] bg-[var(--secondary)] text-[var(--muted-foreground)]">
+                    <th class="py-2.5 px-3 font-semibold">Item</th>
+                    <th class="py-2.5 px-3 font-semibold">Source</th>
+                    <th class="py-2.5 px-3 font-semibold">Destination Path</th>
+                    <th class="py-2.5 px-3 font-semibold text-right">Size</th>
+                    <th class="py-2.5 px-3 font-semibold">Modified</th>
+                    <th class="py-2.5 px-3 font-semibold">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="explorerTbody" class="divide-y divide-[var(--card-border)]"></tbody>
+              </table>
+            </div>
+          </section>
+        </main>
+
+        <!-- TAB 4: DUPLICATES & DECISIONS -->
+        <main id="tab-decisions" class="hidden p-4 sm:p-6 space-y-5">
+          <div class="pb-3 border-b border-[var(--border)]">
+            <h1 class="text-xl sm:text-2xl font-semibold tracking-tight">Duplicates &amp; Decisions Queue</h1>
+            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">Customize your preferences, then click Copy Approval to confirm execution.</p>
+          </div>
+
+          <section class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 space-y-3">
+            <h2 class="text-sm font-semibold">Execution Preferences</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+              <label class="p-3 rounded-md bg-[var(--background)] border border-[var(--border)] space-y-1.5 block">
+                <span class="font-semibold block">1. Exact SHA-256 Duplicates</span>
+                <select id="decDuplicates" class="w-full px-2.5 py-1.5 rounded bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)]">
+                  <option value="Move redundant copies to To-Review/Duplicates/">Stage redundant copies in To-Review/Duplicates/ (Recommended)</option>
+                  <option value="Delete redundant copies permanently (--delete-duplicates)">Delete redundant copies permanently (keep cleanest copy)</option>
+                  <option value="Keep all duplicates in place">Keep all duplicates in place</option>
+                </select>
+              </label>
+
+              <label class="p-3 rounded-md bg-[var(--background)] border border-[var(--border)] space-y-1.5 block">
+                <span class="font-semibold block">2. Empty Folders (0 items)</span>
+                <select id="decEmpty" class="w-full px-2.5 py-1.5 rounded bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)]">
+                  <option value="Stage in To-Review/Empty-Folders/">Stage in To-Review/Empty-Folders/ (Conservative)</option>
+                  <option value="Delete empty folders">Delete empty folders</option>
+                  <option value="Leave empty folders as-is">Leave empty folders as-is</option>
+                </select>
+              </label>
+
+              <label class="p-3 rounded-md bg-[var(--background)] border border-[var(--border)] space-y-1.5 block">
+                <span class="font-semibold block">3. Partial Downloads (.crdownload / .part / .tmp)</span>
+                <select id="decPartial" class="w-full px-2.5 py-1.5 rounded bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)]">
+                  <option value="Move to To-Review/">Move to To-Review/</option>
+                  <option value="Delete partial downloads">Delete partial downloads</option>
+                </select>
+              </label>
+
+              <label class="p-3 rounded-md bg-[var(--background)] border border-[var(--border)] space-y-1.5 block">
+                <span class="font-semibold block">4. Undo / Rollback Safety</span>
+                <select id="decLog" class="w-full px-2.5 py-1.5 rounded bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)]">
+                  <option value="Write reversible CSV move log (move_log.csv)">Write reversible CSV move log (Recommended)</option>
+                  <option value="Dry-run preview only first">Run --dry-run preview first</option>
+                </select>
+              </label>
+            </div>
+          </section>
+
+          <section class="space-y-3">
+            <h2 id="dupSectionHeading" class="text-sm font-semibold">Exact Duplicate Sets (SHA-256 Verified)</h2>
+            <div id="duplicatesGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <div id="toast" class="fixed bottom-4 right-4 hidden px-4 py-2.5 rounded-md text-xs font-semibold bg-[var(--foreground)] text-[var(--background)] shadow-lg z-50">
+      Copied approval prompt! Paste it in chat to proceed.
+    </div>
+  </div>
+
+  <!-- Dynamically injected plan from organizer_cli.py serve -->
+  <script id="initial-plan-data" type="application/json">__INITIAL_PLAN_JSON__</script>
+
+  <script>
+    function loadInitialPlan() {
+      const el = document.getElementById("initial-plan-data");
+      const raw = (el ? el.textContent : "").trim();
+      if (!raw || raw === "__INITIAL_PLAN_JSON__") {
+        return { targets: [], items: [], duplicateSets: [], timestamp: "" };
+      }
+      try { return JSON.parse(raw); } catch (e) { return { targets: [], items: [], duplicateSets: [], timestamp: "" }; }
+    }
+
+    const PLAN = loadInitialPlan();
+    let ITEMS = Array.isArray(PLAN.items) ? PLAN.items : [];
+    let DUPLICATE_SETS = Array.isArray(PLAN.duplicateSets) ? PLAN.duplicateSets : [];
+    let TARGET_ROOTS = Array.isArray(PLAN.targets) ? PLAN.targets : [];
+
+    const PALETTE = ["var(--chart-1)", "var(--chart-5)", "var(--chart-4)", "var(--chart-3)", "var(--chart-2)", "var(--chart-6)"];
+    const BUCKET_ORDER = ["Documents", "Presentations", "Images", "Media", "Installers", "Archives", "Code & Web", "Projects", "Apps & Kept", "To-Review"];
+
+    const state = {
+      activeTab: "overview",
+      chartMode: "waterfall",
+      metric: "count",
+      sourceScope: "ALL",
+      actionScope: "ALL",
+      logMoved: 0,
+      explorerCap: 300
+    };
+
+    function escHtml(v) {
+      return String(v ?? "").replace(/[&<>"']/g, ch => (
+        ch === "&" ? "&amp;" :
+        ch === "<" ? "&lt;" :
+        ch === ">" ? "&gt;" :
+        ch === '"' ? "&quot;" : "&#39;"
+      ));
+    }
+
+    function fmtSize(bytes) {
+      if (!bytes) return "0 B";
+      if (bytes >= 1073741824) return (bytes / 1073741824).toFixed(2) + " GB";
+      if (bytes >= 1048576) return (bytes / 1048576).toFixed(2) + " MB";
+      if (bytes >= 1024) return (bytes / 1024).toFixed(1) + " KB";
+      return bytes + " B";
+    }
+
+    function getSources() {
+      const fromTargets = TARGET_ROOTS.map(t => t.label);
+      const fromItems = [...new Set(ITEMS.map(i => i.source))];
+      return [...new Set([...fromTargets, ...fromItems])];
+    }
+
+    function getBuckets() {
+      const present = new Set(ITEMS.map(i => i.destCat));
+      const ordered = BUCKET_ORDER.filter(b => present.has(b));
+      const extras = [...present].filter(b => !BUCKET_ORDER.includes(b));
+      return [...ordered, ...extras];
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      document.querySelectorAll(".nav-link").forEach(btn => {
+        if (btn.dataset.tab === tab) btn.setAttribute("aria-current", "page");
+        else btn.removeAttribute("aria-current");
+      });
+      ["overview", "trees", "explorer", "decisions"].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== tab);
+      });
+    }
+    document.querySelectorAll(".nav-link").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+
+    document.getElementById("mobileMenuBtn").addEventListener("click", () => {
+      const sb = document.getElementById("leftSidebar");
+      sb.classList.toggle("hidden");
+      sb.classList.toggle("fixed");
+      sb.classList.toggle("inset-y-14");
+      sb.classList.toggle("left-0");
+      sb.classList.toggle("shadow-xl");
+    });
+
+    function setChartMode(mode) {
+      state.chartMode = mode;
+      const isWf = mode === "waterfall";
+      document.getElementById("modeChartsBtn").classList.toggle("seg-active", isWf);
+      document.getElementById("modeChartsBtn").classList.toggle("text-[var(--muted-foreground)]", !isWf);
+      document.getElementById("modeMapsBtn").classList.toggle("seg-active", !isWf);
+      document.getElementById("modeMapsBtn").classList.toggle("text-[var(--muted-foreground)]", isWf);
+      document.getElementById("btnWaterfall").classList.toggle("seg-active", isWf);
+      document.getElementById("btnWaterfall").classList.toggle("text-[var(--muted-foreground)]", !isWf);
+      document.getElementById("btnSankey").classList.toggle("seg-active", !isWf);
+      document.getElementById("btnSankey").classList.toggle("text-[var(--muted-foreground)]", isWf);
+      switchTab("overview");
+      renderOverviewChart();
+    }
+    document.getElementById("modeChartsBtn").addEventListener("click", () => setChartMode("waterfall"));
+    document.getElementById("modeMapsBtn").addEventListener("click", () => setChartMode("sankey"));
+    document.getElementById("btnWaterfall").addEventListener("click", () => setChartMode("waterfall"));
+    document.getElementById("btnSankey").addEventListener("click", () => setChartMode("sankey"));
+
+    document.getElementById("subAllBtn").addEventListener("click", () => {
+      document.getElementById("subAllBtn").className = "pb-2 font-semibold border-b-2 border-[var(--foreground)] text-[var(--foreground)] cursor-pointer";
+      document.getElementById("subActionBtn").className = "pb-2 font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer";
+      setActionScope("ALL");
+    });
+    document.getElementById("subActionBtn").addEventListener("click", () => {
+      document.getElementById("subActionBtn").className = "pb-2 font-semibold border-b-2 border-[var(--foreground)] text-[var(--foreground)] cursor-pointer";
+      document.getElementById("subAllBtn").className = "pb-2 font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer";
+      setActionScope("Move");
+    });
+
+    document.getElementById("metricCountBtn").addEventListener("click", () => {
+      state.metric = "count";
+      document.getElementById("metricCountBtn").className = "px-1.5 py-0.5 rounded font-semibold bg-[var(--secondary)] cursor-pointer";
+      document.getElementById("metricSizeBtn").className = "px-1.5 py-0.5 rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer";
+      renderOverviewChart();
+    });
+    document.getElementById("metricSizeBtn").addEventListener("click", () => {
+      state.metric = "size";
+      document.getElementById("metricSizeBtn").className = "px-1.5 py-0.5 rounded font-semibold bg-[var(--secondary)] cursor-pointer";
+      document.getElementById("metricCountBtn").className = "px-1.5 py-0.5 rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer";
+      renderOverviewChart();
+    });
+
+    function setActionScope(act) {
+      state.actionScope = act;
+      document.querySelectorAll(".scope-pill").forEach(p => {
+        const active = p.dataset.act === act;
+        p.className = active
+          ? "scope-pill px-2.5 py-1 rounded font-semibold bg-[var(--secondary)] border border-[var(--border)] cursor-pointer"
+          : "scope-pill px-2.5 py-1 rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer";
+      });
+      renderOverviewChart();
+      renderMatrix();
+    }
+    document.querySelectorAll(".scope-pill").forEach(p => p.addEventListener("click", () => setActionScope(p.dataset.act)));
+
+    function getScopedItems() {
+      return ITEMS.filter(i => {
+        if (state.sourceScope !== "ALL" && i.source !== state.sourceScope) return false;
+        if (state.actionScope !== "ALL" && i.action !== state.actionScope) return false;
+        return true;
+      });
+    }
+
+    // --- Sidebar & Filter Select Builders ---
+    function renderSidebarAndFilters() {
+      const sources = getSources();
+      const buckets = getBuckets();
+      const dups = ITEMS.filter(i => i.action === "Duplicate").length;
+      const empties = ITEMS.filter(i => i.action === "Empty").length;
+      const reviews = ITEMS.filter(i => i.action === "Review").length;
+
+      const menu = document.getElementById("sidebarMenu");
+      const srcButtons = sources.map(s => {
+        const cnt = ITEMS.filter(i => i.source === s).length;
+        const sel = state.sourceScope === s;
+        return `
+          <button class="side-item w-full text-left px-3 py-2 rounded-md flex items-center justify-between ${sel ? "" : "text-[var(--muted-foreground)]"} hover:text-[var(--foreground)] cursor-pointer" data-source="${escHtml(s)}" aria-selected="${sel}">
+            <span class="truncate">${escHtml(s)}</span>
+            <span class="tabular-nums">${cnt}</span>
+          </button>`;
+      }).join("");
+
+      menu.innerHTML = `
+        <button class="side-item w-full text-left px-3 py-2 rounded-md flex items-center justify-between ${state.sourceScope === "ALL" ? "" : "text-[var(--muted-foreground)]"} hover:text-[var(--foreground)] cursor-pointer" data-source="ALL" aria-selected="${state.sourceScope === "ALL"}">
+          <span>All Scanned</span>
+          <span class="tabular-nums">${ITEMS.length}</span>
+        </button>
+        ${srcButtons}
+        <div class="my-3 border-t border-[var(--border)]"></div>
+        <button class="side-item w-full text-left px-3 py-2 rounded-md flex items-center justify-between text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer" data-special="Duplicate" aria-selected="false">
+          <span>Exact Duplicates</span>
+          <span class="tabular-nums">${dups}</span>
+        </button>
+        <button class="side-item w-full text-left px-3 py-2 rounded-md flex items-center justify-between text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer" data-special="Empty" aria-selected="false">
+          <span>Empty Folders</span>
+          <span class="tabular-nums">${empties}</span>
+        </button>
+        <button class="side-item w-full text-left px-3 py-2 rounded-md flex items-center justify-between text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer" data-special="Review" aria-selected="false">
+          <span>Review / Unsorted</span>
+          <span class="tabular-nums">${reviews}</span>
+        </button>
+        <button class="side-item w-full text-left px-3 py-2 rounded-md flex items-center justify-between text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer" data-special="Decisions" aria-selected="false">
+          <span>Decision Queue</span>
+          <span class="tabular-nums">${DUPLICATE_SETS.length}</span>
+        </button>
+      `;
+
+      menu.querySelectorAll(".side-item").forEach(btn => {
+        btn.addEventListener("click", () => {
+          if (btn.dataset.special === "Decisions") { switchTab("decisions"); return; }
+          if (btn.dataset.special) {
+            state.sourceScope = "ALL";
+            setActionScope(btn.dataset.special);
+            document.getElementById("reportTitle").textContent = btn.querySelector("span").textContent;
+            switchTab("overview");
+            renderSidebarAndFilters();
+            return;
+          }
+          state.sourceScope = btn.dataset.source;
+          document.getElementById("reportTitle").textContent =
+            state.sourceScope === "ALL" ? "File Organization Overview" : `${state.sourceScope} Breakdown`;
+          switchTab("overview");
+          renderSidebarAndFilters();
+          renderOverviewChart();
+          renderMatrix();
+        });
+      });
+
+      const srcSel = document.getElementById("sourceFilter");
+      const curSrc = srcSel.value;
+      srcSel.innerHTML = `<option value="ALL">All Sources</option>` + sources.map(s => `<option value="${escHtml(s)}">${escHtml(s)}</option>`).join("");
+      if (sources.includes(curSrc)) srcSel.value = curSrc;
+
+      const catSel = document.getElementById("categoryFilter");
+      const curCat = catSel.value;
+      catSel.innerHTML = `<option value="ALL">All Destination Buckets</option>` + buckets.map(b => `<option value="${escHtml(b)}">${escHtml(b)}</option>`).join("");
+      if (buckets.includes(curCat)) catSel.value = curCat;
+    }
+
+    // --- Chart Renderer ---
+    function renderOverviewChart() {
+      const svg = document.getElementById("mainChartSvg");
+      svg.innerHTML = "";
+      const ns = "http://www.w3.org/2000/svg";
+      const scoped = getScopedItems();
+      if (state.chartMode === "sankey") drawSankey(svg, ns, scoped);
+      else drawWaterfall(svg, ns, scoped);
+    }
+
+    function drawWaterfall(svg, ns, scoped) {
+      const buckets = getBuckets().map((cat, idx) => {
+        const list = scoped.filter(i => i.destCat === cat);
+        return {
+          cat,
+          count: list.length,
+          mb: list.reduce((a, b) => a + (b.sizeBytes || 0), 0) / 1048576,
+          color: PALETTE[idx % PALETTE.length]
+        };
+      }).filter(b => b.count > 0);
+
+      document.getElementById("chartLegend").innerHTML = buckets.map(b => `
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full" style="background:${b.color};opacity:0.75"></span>
+          <span>${escHtml(b.cat)}</span>
+        </span>
+      `).join("");
+
+      if (buckets.length === 0) {
+        const t = document.createElementNS(ns, "text");
+        t.setAttribute("x", 440); t.setAttribute("y", 170); t.setAttribute("text-anchor", "middle");
+        t.setAttribute("font-size", "13"); t.setAttribute("fill", "var(--muted-foreground)");
+        t.textContent = "No items match the current filter.";
+        svg.appendChild(t);
+        return;
+      }
+
+      const leftPad = 68, rightPad = 24, topPad = 20, botPad = 42;
+      const W = 880 - leftPad - rightPad, H = 340 - topPad - botPad;
+      const totalVal = buckets.reduce((a, b) => a + (state.metric === "count" ? b.count : b.mb), 0) || 1;
+      const colW = W / buckets.length;
+
+      buckets.forEach((b, idx) => {
+        const x = leftPad + idx * colW;
+        const line = document.createElementNS(ns, "line");
+        line.setAttribute("x1", x); line.setAttribute("y1", topPad);
+        line.setAttribute("x2", x); line.setAttribute("y2", topPad + H);
+        line.setAttribute("stroke", "var(--card-border)");
+        svg.appendChild(line);
+
+        const xl = document.createElementNS(ns, "text");
+        xl.setAttribute("x", x + colW / 2); xl.setAttribute("y", topPad + H + 22);
+        xl.setAttribute("text-anchor", "middle"); xl.setAttribute("font-size", "12");
+        xl.setAttribute("fill", "var(--muted-foreground)");
+        xl.textContent = b.cat.length > 10 ? b.cat.slice(0, 9) + "…" : b.cat;
+        svg.appendChild(xl);
+      });
+
+      for (let step = 0; step <= 4; step++) {
+        const frac = step / 4, y = topPad + H - frac * H, val = totalVal * frac;
+        const yt = document.createElementNS(ns, "text");
+        yt.setAttribute("x", leftPad - 10); yt.setAttribute("y", y + 4);
+        yt.setAttribute("text-anchor", "end"); yt.setAttribute("font-size", "12");
+        yt.setAttribute("fill", "var(--muted-foreground)");
+        yt.textContent = state.metric === "count" ? Math.round(val) : `${val.toFixed(0)} MB`;
+        svg.appendChild(yt);
+      }
+
+      let running = totalVal;
+      const statusLine = document.getElementById("chartStatusLine");
+
+      buckets.forEach((b, idx) => {
+        const val = state.metric === "count" ? b.count : b.mb;
+        const topVal = running, botVal = Math.max(0, running - val);
+        running = botVal;
+
+        const yTop = topPad + (1 - topVal / totalVal) * H;
+        const yBot = topPad + (1 - botVal / totalVal) * H;
+        const barH = Math.max(22, yBot - yTop);
+        const barY = Math.min(yTop, topPad + H - 22);
+        const x = leftPad + idx * colW + 4, w = Math.max(26, colW - 8);
+
+        const g = document.createElementNS(ns, "g");
+        g.classList.add("wf-bar");
+
+        const rect = document.createElementNS(ns, "rect");
+        rect.setAttribute("x", x); rect.setAttribute("y", barY);
+        rect.setAttribute("width", w); rect.setAttribute("height", barH); rect.setAttribute("rx", "4");
+        rect.setAttribute("fill", b.color); rect.setAttribute("fill-opacity", "0.24");
+        rect.setAttribute("stroke", b.color); rect.setAttribute("stroke-opacity", "0.45");
+        g.appendChild(rect);
+
+        const lbl = document.createElementNS(ns, "text");
+        lbl.setAttribute("x", x + 8); lbl.setAttribute("y", barY + barH / 2 + 4);
+        lbl.setAttribute("font-size", "12"); lbl.setAttribute("font-weight", "600");
+        lbl.setAttribute("fill", "var(--foreground)");
+        const displayNum = state.metric === "count" ? `${b.count}` : `${b.mb.toFixed(1)} MB`;
+        lbl.textContent = w > 72 ? `${b.cat.split(" ")[0]} (${displayNum})` : displayNum;
+        g.appendChild(lbl);
+
+        g.addEventListener("mouseenter", () => {
+          statusLine.textContent = `${b.cat}: ${b.count} items (${b.mb.toFixed(2)} MB). Click to inspect files.`;
+          rect.setAttribute("fill-opacity", "0.42");
+        });
+        g.addEventListener("mouseleave", () => rect.setAttribute("fill-opacity", "0.24"));
+        g.addEventListener("click", () => openExplorerFiltered(state.sourceScope, b.cat, state.actionScope));
+        svg.appendChild(g);
+      });
+    }
+
+    function drawSankey(svg, ns, scoped) {
+      const sources = getSources();
+      const buckets = getBuckets();
+      const links = [], srcCounts = {}, tgtCounts = {};
+      sources.forEach(s => srcCounts[s] = 0);
+      buckets.forEach(t => tgtCounts[t] = 0);
+
+      sources.forEach(s => {
+        buckets.forEach(t => {
+          const matched = scoped.filter(i => i.source === s && i.destCat === t);
+          if (matched.length > 0) {
+            const bytes = matched.reduce((a, b) => a + (b.sizeBytes || 0), 0);
+            const val = state.metric === "count" ? matched.length : Math.max(0.2, bytes / 1048576);
+            links.push({ source: s, target: t, count: matched.length, bytes, val });
+            srcCounts[s] += val;
+            tgtCounts[t] += val;
+          }
+        });
+      });
+
+      const activeSources = sources.filter(s => srcCounts[s] > 0);
+      const activeTargets = buckets.filter(t => tgtCounts[t] > 0);
+      document.getElementById("chartLegend").innerHTML = activeTargets.map((t, i) => `
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full" style="background:${PALETTE[i % PALETTE.length]};opacity:0.75"></span>
+          <span>${escHtml(t)}</span>
+        </span>
+      `).join("");
+
+      if (links.length === 0) return;
+
+      const leftX = 16, leftW = 190, rightX = 674, rightW = 190, topPad = 24, totalH = 296;
+      function layoutNodes(names, counts, gap) {
+        const total = Object.values(counts).reduce((a, b) => a + b, 0) || 1;
+        const avail = totalH - gap * Math.max(0, names.length - 1);
+        let y = topPad;
+        const map = {};
+        names.forEach((n, idx) => {
+          const h = Math.max(20, (counts[n] / total) * avail);
+          map[n] = { y, h, count: counts[n], color: PALETTE[idx % PALETTE.length], offset: 0 };
+          y += h + gap;
+        });
+        const overflow = (y - gap) - (topPad + totalH);
+        if (overflow > 0) {
+          const scale = totalH / (y - gap - topPad);
+          let curY = topPad;
+          names.forEach(n => { map[n].y = curY; map[n].h = Math.max(16, map[n].h * scale); curY += map[n].h + gap * scale; });
+        }
+        return map;
+      }
+
+      const srcNodes = layoutNodes(activeSources, srcCounts, 10);
+      const tgtNodes = layoutNodes(activeTargets, tgtCounts, 6);
+      const statusLine = document.getElementById("chartStatusLine");
+
+      const linkEls = [];
+      links.forEach(l => {
+        const s = srcNodes[l.source], t = tgtNodes[l.target];
+        const sH = Math.max(3, (l.val / s.count) * s.h), tH = Math.max(3, (l.val / t.count) * t.h);
+        const y1 = s.y + s.offset + sH / 2, y2 = t.y + t.offset + tH / 2;
+        s.offset += sH; t.offset += tH;
+
+        const x1 = leftX + leftW, x2 = rightX, cx = (x1 + x2) / 2;
+        const path = document.createElementNS(ns, "path");
+        path.setAttribute("d", `M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}`);
+        path.setAttribute("fill", "none");
+        path.setAttribute("stroke", s.color);
+        path.setAttribute("stroke-width", Math.max(2.5, (sH + tH) / 2.2));
+        path.setAttribute("stroke-opacity", "0.35");
+        path.classList.add("flow-link");
+        path.dataset.source = l.source; path.dataset.target = l.target;
+
+        path.addEventListener("mouseenter", () => {
+          linkEls.forEach(p => p.setAttribute("stroke-opacity", p === path ? "0.85" : "0.08"));
+          statusLine.textContent = `Route: ${l.source} → ${l.target} (${l.count} items, ${fmtSize(l.bytes)}). Click to inspect.`;
+        });
+        path.addEventListener("click", () => openExplorerFiltered(l.source, l.target, state.actionScope));
+        svg.appendChild(path);
+        linkEls.push(path);
+      });
+
+      function drawCol(names, nodes, x, w, isLeft) {
+        names.forEach(n => {
+          const nd = nodes[n];
+          const g = document.createElementNS(ns, "g");
+          g.classList.add("flow-node");
+          const rect = document.createElementNS(ns, "rect");
+          rect.setAttribute("x", x); rect.setAttribute("y", nd.y);
+          rect.setAttribute("width", w); rect.setAttribute("height", nd.h); rect.setAttribute("rx", "4");
+          rect.setAttribute("fill", nd.color); rect.setAttribute("fill-opacity", "0.2");
+          rect.setAttribute("stroke", nd.color); rect.setAttribute("stroke-opacity", "0.5");
+          g.appendChild(rect);
+
+          const label = document.createElementNS(ns, "text");
+          label.setAttribute("x", x + 10); label.setAttribute("y", nd.y + nd.h / 2 + 4);
+          label.setAttribute("font-size", "12"); label.setAttribute("font-weight", "600");
+          label.setAttribute("fill", "var(--foreground)");
+          const itemCnt = scoped.filter(i => (isLeft ? i.source === n : i.destCat === n)).length;
+          label.textContent = `${n} (${itemCnt})`;
+          g.appendChild(label);
+
+          g.addEventListener("mouseenter", () => {
+            linkEls.forEach(p => {
+              const match = isLeft ? p.dataset.source === n : p.dataset.target === n;
+              p.setAttribute("stroke-opacity", match ? "0.85" : "0.08");
+            });
+            statusLine.textContent = `${isLeft ? "Source" : "Destination"} "${n}": ${itemCnt} items. Click to filter Migration Map.`;
+          });
+          g.addEventListener("click", () => openExplorerFiltered(isLeft ? n : "ALL", isLeft ? "ALL" : n, state.actionScope));
+          svg.appendChild(g);
+        });
+      }
+
+      drawCol(activeSources, srcNodes, leftX, leftW, true);
+      drawCol(activeTargets, tgtNodes, rightX, rightW, false);
+    }
+
+    // --- Dynamic Matrix Table ---
+    function renderMatrix() {
+      const sources = getSources();
+      const buckets = getBuckets();
+      const scoped = getScopedItems();
+
+      document.getElementById("matrixThead").innerHTML = `
+        <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+          <th class="py-2.5 px-3 font-medium">Destination Bucket</th>
+          ${sources.map(s => `<th class="py-2.5 px-3 font-medium text-right">${escHtml(s)}</th>`).join("")}
+          <th class="py-2.5 px-3 font-medium text-right">Total Items</th>
+          <th class="py-2.5 px-3 font-medium text-right">Total Size</th>
+        </tr>`;
+
+      const rows = buckets.map(cat => {
+        const list = scoped.filter(i => i.destCat === cat);
+        if (list.length === 0) return null;
+        const cells = sources.map(s => `<td class="py-2.5 px-3 text-right tabular-nums">${list.filter(i => i.source === s).length}</td>`).join("");
+        const bytes = list.reduce((a, b) => a + (b.sizeBytes || 0), 0);
+        return `
+          <tr class="hover:bg-[var(--secondary)] cursor-pointer transition-colors" data-cat="${escHtml(cat)}">
+            <td class="py-2.5 px-3 font-medium">${escHtml(cat)}</td>
+            ${cells}
+            <td class="py-2.5 px-3 text-right font-semibold tabular-nums">${list.length}</td>
+            <td class="py-2.5 px-3 text-right text-[var(--muted-foreground)] tabular-nums">${fmtSize(bytes)}</td>
+          </tr>`;
+      }).filter(Boolean);
+
+      document.getElementById("matrixTbody").innerHTML = rows.join("") ||
+        `<tr><td colspan="${sources.length + 3}" class="py-6 text-center text-[var(--muted-foreground)]">No data for current filter.</td></tr>`;
+      document.querySelectorAll("#matrixTbody tr[data-cat]").forEach(tr => {
+        tr.addEventListener("click", () => openExplorerFiltered("ALL", tr.dataset.cat, state.actionScope));
+      });
+    }
+
+    // --- Dynamic Trees ---
+    function renderTrees() {
+      const sources = getSources();
+      const buckets = getBuckets();
+
+      const beforeHtml = sources.map(s => {
+        const list = ITEMS.filter(i => i.source === s);
+        const folders = list.filter(i => i.type === "Folder").length;
+        const files = list.filter(i => i.type === "File").length;
+        const dupCnt = list.filter(i => i.action === "Duplicate").length;
+        const emptyCnt = list.filter(i => i.action === "Empty").length;
+        const path = (TARGET_ROOTS.find(t => t.label === s) || {}).path || s;
+        return `
+          <details open class="rounded-md bg-[var(--background)] border border-[var(--border)] p-3">
+            <summary class="font-semibold cursor-pointer flex items-center justify-between gap-2">
+              <span class="truncate">${escHtml(path)}</span>
+              <span class="text-xs font-normal text-[var(--muted-foreground)] shrink-0">${files} files · ${folders} dirs</span>
+            </summary>
+            <ul class="mt-2 pl-4 space-y-1 text-[var(--muted-foreground)] list-disc">
+              <li>Actionable moves: ${list.filter(i => i.action === "Move").length}</li>
+              <li>Exact duplicates: ${dupCnt} · Empty folders: ${emptyCnt}</li>
+              <li>Kept in place: ${list.filter(i => i.action === "Keep").length}</li>
+            </ul>
+          </details>`;
+      }).join("");
+
+      const afterHtml = buckets.map(b => {
+        const list = ITEMS.filter(i => i.destCat === b);
+        const bytes = list.reduce((a, x) => a + (x.sizeBytes || 0), 0);
+        const sample = list.slice(0, 4).map(x => escHtml(x.name)).join(", ") + (list.length > 4 ? ` (+${list.length - 4} more)` : "");
+        return `
+          <details open class="rounded-md bg-[var(--background)] border border-[var(--border)] p-3">
+            <summary class="font-semibold cursor-pointer flex items-center justify-between gap-2">
+              <span class="truncate">${escHtml(b)}/</span>
+              <span class="text-xs font-normal text-[var(--muted-foreground)] shrink-0">${list.length} items · ${fmtSize(bytes)}</span>
+            </summary>
+            <p class="mt-2 text-[var(--muted-foreground)] break-all">${sample}</p>
+          </details>`;
+      }).join("");
+
+      document.getElementById("beforeTree").innerHTML = beforeHtml || `<p class="text-[var(--muted-foreground)]">No directories scanned yet.</p>`;
+      document.getElementById("afterTree").innerHTML = afterHtml || `<p class="text-[var(--muted-foreground)]">No buckets populated yet.</p>`;
+    }
+
+    // --- Explorer ---
+    const badgeStyles = {
+      Move: "bg-[var(--foreground)] text-[var(--background)]",
+      Keep: "bg-[var(--secondary)] text-[var(--secondary-foreground)]",
+      Duplicate: "bg-[var(--warning)] text-[var(--primary-foreground)]",
+      Empty: "bg-[var(--warning)] text-[var(--primary-foreground)]",
+      Review: "bg-[var(--error)] text-[var(--primary-foreground)]"
+    };
+
+    function renderExplorer() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const src = document.getElementById("sourceFilter").value;
+      const cat = document.getElementById("categoryFilter").value;
+      const act = document.getElementById("statusFilter").value;
+
+      const filtered = ITEMS.filter(i => {
+        if (src !== "ALL" && i.source !== src) return false;
+        if (cat !== "ALL" && i.destCat !== cat) return false;
+        if (act !== "ALL" && i.action !== act) return false;
+        if (q && !i.name.toLowerCase().includes(q) && !(i.destPath || "").toLowerCase().includes(q) && !(i.note || "").toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const visible = filtered.slice(0, state.explorerCap);
+      const countEl = document.getElementById("explorerCount");
+      countEl.innerHTML = filtered.length > state.explorerCap
+        ? `Showing ${visible.length} of ${filtered.length} matching items (${ITEMS.length} total) · <button id="showAllRowsBtn" class="text-[var(--link)] hover:underline cursor-pointer">Show all ${filtered.length}</button>`
+        : `Showing ${filtered.length} of ${ITEMS.length} items`;
+
+      const showAllBtn = document.getElementById("showAllRowsBtn");
+      if (showAllBtn) {
+        showAllBtn.addEventListener("click", () => {
+          state.explorerCap = filtered.length;
+          renderExplorer();
+        });
+      }
+
+      document.getElementById("explorerTbody").innerHTML = visible.length === 0
+        ? `<tr><td colspan="6" class="py-8 text-center text-[var(--muted-foreground)]">No items match the current filters.</td></tr>`
+        : visible.map(i => `
+          <tr class="hover:bg-[var(--secondary)] transition-colors">
+            <td class="py-2 px-3 font-medium">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[var(--muted-foreground)]">${i.type === "Folder" ? "[DIR]" : "[FILE]"}</span>
+                <span class="break-all">${escHtml(i.name)}</span>
+              </div>
+              ${i.note ? `<div class="text-[var(--muted-foreground)] mt-0.5">${escHtml(i.note)}</div>` : ""}
+            </td>
+            <td class="py-2 px-3 text-[var(--muted-foreground)] whitespace-nowrap">${escHtml(i.source)}</td>
+            <td class="py-2 px-3 font-mono text-[var(--link)] break-all">${escHtml(i.destPath)}</td>
+            <td class="py-2 px-3 text-right tabular-nums whitespace-nowrap">${fmtSize(i.sizeBytes)}</td>
+            <td class="py-2 px-3 text-[var(--muted-foreground)] whitespace-nowrap">${escHtml(i.date || "")}</td>
+            <td class="py-2 px-3 whitespace-nowrap">
+              <span class="px-2 py-0.5 rounded-full text-xs font-semibold ${badgeStyles[i.action] || ""}">${escHtml(i.action)}</span>
+            </td>
+          </tr>`).join("");
+    }
+
+    function openExplorerFiltered(source, cat, act = "ALL") {
+      state.explorerCap = 300;
+      document.getElementById("sourceFilter").value = source;
+      document.getElementById("categoryFilter").value = cat;
+      document.getElementById("statusFilter").value = act;
+      document.getElementById("searchInput").value = "";
+      renderExplorer();
+      switchTab("explorer");
+    }
+
+    let searchTimer = null;
+    document.getElementById("searchInput").addEventListener("input", () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => { state.explorerCap = 300; renderExplorer(); }, 120);
+    });
+    ["sourceFilter", "categoryFilter", "statusFilter"].forEach(id => {
+      document.getElementById(id).addEventListener("change", () => { state.explorerCap = 300; renderExplorer(); });
+    });
+    document.getElementById("clearFiltersBtn").addEventListener("click", () => openExplorerFiltered("ALL", "ALL", "ALL"));
+    document.getElementById("openExplorerBtn").addEventListener("click", () => openExplorerFiltered("ALL", "ALL", "ALL"));
+    document.getElementById("allMovementsBtn").addEventListener("click", () => openExplorerFiltered("ALL", "ALL", "ALL"));
+    document.getElementById("exportMatrixBtn").addEventListener("click", () => openExplorerFiltered("ALL", "ALL", "ALL"));
+    document.getElementById("quickSearchBtn").addEventListener("click", () => {
+      switchTab("explorer");
+      setTimeout(() => document.getElementById("searchInput").focus(), 50);
+    });
+    document.getElementById("pendingDotBtn").addEventListener("click", () => switchTab("decisions"));
+
+    // --- Duplicates Grid ---
+    function renderDuplicates() {
+      document.getElementById("dupSectionHeading").textContent = `${DUPLICATE_SETS.length} Exact Duplicate Sets (SHA-256 Verified)`;
+      document.getElementById("duplicatesGrid").innerHTML = DUPLICATE_SETS.length === 0
+        ? `<div class="col-span-full p-6 text-center text-xs text-[var(--muted-foreground)] border border-[var(--border)] rounded-lg bg-[var(--card)]">No exact SHA-256 duplicates detected across scanned directories.</div>`
+        : DUPLICATE_SETS.map(d => `
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 space-y-2 text-xs">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-semibold">#${d.id} · ${escHtml(d.title)}</span>
+              <span class="text-[var(--muted-foreground)] shrink-0">${fmtSize(d.sizeBytes)}</span>
+            </div>
+            <div class="p-2 rounded bg-[var(--background)] border border-[var(--card-border)]">
+              <div class="text-[var(--success)] font-semibold">Keep:</div>
+              <div class="font-mono break-all mt-0.5">${escHtml(d.keep)}</div>
+            </div>
+            <div class="p-2 rounded bg-[var(--background)] border border-[var(--card-border)]">
+              <div class="text-[var(--warning)] font-semibold">Redundant copy (${d.remove.length}):</div>
+              ${d.remove.map(r => `<div class="font-mono break-all mt-0.5 text-[var(--muted-foreground)]">${escHtml(r)}</div>`).join("")}
+            </div>
+          </div>`).join("");
+    }
+
+    // --- Copy Approval ---
+    async function copyApproval() {
+      const summary = [
+        "Proceed with smart-file-organizer using these preferences:",
+        `- Duplicates: ${document.getElementById("decDuplicates").value}`,
+        `- Empty folders: ${document.getElementById("decEmpty").value}`,
+        `- Partial downloads: ${document.getElementById("decPartial").value}`,
+        `- Rollback logging: ${document.getElementById("decLog").value}`
+      ].join("\n");
+      try { await navigator.clipboard.writeText(summary); } catch (e) {}
+      const toast = document.getElementById("toast");
+      toast.classList.remove("hidden");
+      setTimeout(() => toast.classList.add("hidden"), 3000);
+    }
+    document.getElementById("copyPlanBtn").addEventListener("click", copyApproval);
+    document.getElementById("copyPlanBtn2").addEventListener("click", copyApproval);
+
+    // --- Refresh KPIs & Views ---
+    function refreshAll(liveMeta) {
+      const total = ITEMS.length;
+      const files = ITEMS.filter(i => i.type === "File").length;
+      const dirs = ITEMS.filter(i => i.type === "Folder").length;
+      const actionable = ITEMS.filter(i => ["Move", "Duplicate", "Empty", "Review"].includes(i.action)).length;
+      const dups = ITEMS.filter(i => i.action === "Duplicate");
+      const empties = ITEMS.filter(i => i.action === "Empty");
+      const reviews = ITEMS.filter(i => i.action === "Review");
+
+      document.getElementById("kpiTotalItems").textContent = total;
+      document.getElementById("kpiTotalSub").textContent = `${files} files · ${dirs} dirs`;
+      document.getElementById("kpiMoves").textContent = actionable;
+      document.getElementById("kpiMovePct").textContent = total ? `+${((actionable / total) * 100).toFixed(1)}%` : "0%";
+      document.getElementById("kpiDupCount").textContent = dups.length;
+      document.getElementById("kpiDupSize").textContent = fmtSize(dups.reduce((a, b) => a + (b.sizeBytes || 0), 0));
+      document.getElementById("kpiDupSub").textContent = `${DUPLICATE_SETS.length} duplicate sets`;
+      document.getElementById("kpiRevCount").textContent = empties.length + reviews.length;
+      document.getElementById("kpiRevSize").textContent = fmtSize(reviews.reduce((a, b) => a + (b.sizeBytes || 0), 0));
+      document.getElementById("kpiRevSub").textContent = `${empties.length} empty + ${reviews.length} review`;
+      document.getElementById("kpiLogMoved").textContent = state.logMoved;
+
+      if (liveMeta && liveMeta.timestamp) {
+        document.getElementById("reportSubtitle").textContent =
+          `Live synced at ${liveMeta.timestamp} · ${total} items across ${TARGET_ROOTS.length} directories`;
+      }
+
+      renderSidebarAndFilters();
+      renderOverviewChart();
+      renderMatrix();
+      renderTrees();
+      renderExplorer();
+      renderDuplicates();
+    }
+
+    let lastSig = "";
+    async function pollLiveState(force = false) {
+      if (window.location.protocol !== "http:" && window.location.protocol !== "https:") return;
+      try {
+        const res = await fetch("/api/live-state?t=" + Date.now(), { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!Array.isArray(data.items)) return;
+
+        document.getElementById("liveDot").className = "w-2 h-2 rounded-full bg-[var(--success)] animate-pulse";
+        document.getElementById("liveStatusText").textContent = `Live · ${data.timestamp}`;
+
+        const sig = JSON.stringify(data.items.map(i => `${i.source}|${i.destPath}|${i.sizeBytes}|${i.action}`)) + "|" + (data.logStats ? data.logStats.moved : 0);
+        if (force || sig !== lastSig) {
+          lastSig = sig;
+          ITEMS = data.items;
+          if (Array.isArray(data.targets)) TARGET_ROOTS = data.targets;
+          if (Array.isArray(data.duplicateSets)) DUPLICATE_SETS = data.duplicateSets;
+          if (data.logStats) state.logMoved = data.logStats.moved || 0;
+          refreshAll(data);
+        }
+      } catch (e) {
+        document.getElementById("liveDot").className = "w-2 h-2 rounded-full bg-[var(--muted-foreground)]";
+        document.getElementById("liveStatusText").textContent = "Snapshot";
+      }
+    }
+
+    document.getElementById("syncNowBtn").addEventListener("click", () => pollLiveState(true));
+    refreshAll(null);
+    pollLiveState(true);
+    setInterval(() => pollLiveState(false), 3000);
+    window.addEventListener("themechange", renderOverviewChart);
+  </script>
+</body>
+</html>
